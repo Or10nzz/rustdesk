@@ -123,6 +123,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    _textController.addListener(_onIOSTextControllerChanged);
     gFFI.ffiModel.updateEventListener(sessionId, widget.id);
     gFFI.start(
       widget.id,
@@ -212,6 +213,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     await gFFI.close();
     _timer?.cancel();
     _iosKeyboardWorkaroundTimer?.cancel();
+    _textController.removeListener(_onIOSTextControllerChanged);
     gFFI.dialogManager.dismissAll();
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.manual,
         overlays: SystemUiOverlay.values);
@@ -321,7 +323,20 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     setState(() {});
   }
 
+  // iOS: when the IME commits a candidate it first replaces the marked text
+  // (composing range still set), then clears the composing range WITHOUT
+  // changing the text, so `onChanged` does not fire for that last step and
+  // the committed characters would wait for the next keystroke. Listening to
+  // the controller catches the composing-cleared update.
+  void _onIOSTextControllerChanged() {
+    if (!isIOS || !inputModel.keyboardInputAllowed) return;
+    final v = _textController.value;
+    if (v.isComposingRangeValid && !v.composing.isCollapsed) return;
+    if (v.text != _value) _handleIOSSoftKeyboardInput(v.text);
+  }
+
   void _handleIOSSoftKeyboardInput(String newValue) {
+    if (newValue == _value) return; // already handled (listener or onChanged)
     var oldValue = _value;
     _value = newValue;
     var i = newValue.length - 1;
@@ -353,10 +368,16 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     // letter on the remote side. Once the candidate is committed, the
     // composing range becomes invalid/empty and the diff against oldValue
     // sends the final characters.
-    if (_textController.value.isComposingRangeValid &&
-        !_textController.value.composing.isCollapsed) {
-      _value = oldValue;
-      return;
+    // Exception: if the marked text no longer contains any pinyin-like
+    // characters (Latin letters, digits, apostrophe, space), the candidate
+    // has been chosen and it is already the final text: send it now.
+    final tv = _textController.value;
+    if (tv.isComposingRangeValid && !tv.composing.isCollapsed) {
+      final marked = tv.composing.textInside(tv.text);
+      if (RegExp(r"[A-Za-z0-9' ]").hasMatch(marked)) {
+        _value = oldValue;
+        return;
+      }
     }
 
     // Delete the different part in the old value.
@@ -367,7 +388,7 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
     // Input the new string.
     if (newStr.length > 1) {
       bind.sessionInputString(sessionId: sessionId, value: newStr);
-    } else {
+    } else if (newStr.isNotEmpty) {
       inputChar(newStr);
     }
   }
