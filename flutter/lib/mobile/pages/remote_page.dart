@@ -345,16 +345,17 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
       newStr = subNewValue.substring(common);
     }
 
-    // Set the value to the old value and early return if is still composing. (1 && 2)
-    // 1. The composing range is valid
-    // 2. The new string is shorter than the composing range.
-    if (_textController.value.isComposingRangeValid) {
-      final composingLength = _textController.value.composing.end -
-          _textController.value.composing.start;
-      if (composingLength > newStr.length) {
-        _value = oldValue;
-        return;
-      }
+    // While the IME is still composing (marked text, e.g. pinyin letters
+    // before a candidate is chosen), send nothing and keep the old value.
+    // The upstream check `composingLength > newStr.length` let the FIRST
+    // pinyin letter through (composing 1 == newStr 1), which typed a stray
+    // letter on the remote side. Once the candidate is committed, the
+    // composing range becomes invalid/empty and the diff against oldValue
+    // sends the final characters.
+    if (_textController.value.isComposingRangeValid &&
+        !_textController.value.composing.isCollapsed) {
+      _value = oldValue;
+      return;
     }
 
     // Delete the different part in the old value.
