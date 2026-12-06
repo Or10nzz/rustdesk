@@ -7,6 +7,7 @@ import 'package:flutter_hbb/common/widgets/toolbar.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/mobile/widgets/floating_mouse.dart';
 import 'package:flutter_hbb/mobile/widgets/floating_mouse_widgets.dart';
+import 'package:flutter_hbb/mobile/widgets/scroll_slider.dart';
 import 'package:flutter_hbb/mobile/widgets/gesture_help.dart';
 import 'package:flutter_hbb/models/chat_model.dart';
 import 'package:flutter_keyboard_visibility/flutter_keyboard_visibility.dart';
@@ -733,6 +734,8 @@ class _RemotePageState extends State<RemotePage> with WidgetsBindingObserver {
           FloatingMouse(
             ffi: gFFI,
           ),
+        // Spring-return scroll slider, shown in both touch and mouse mode.
+        ScrollSlider(inputModel: gFFI.inputModel),
       ]);
 
   Widget getBodyForMobile() {
