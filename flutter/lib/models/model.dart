@@ -3369,6 +3369,11 @@ class CursorModel with ChangeNotifier {
     notifyListeners();
   }
 
+  // Personal build: when zoomed in (mouse mode), do NOT pan the view to follow
+  // the cursor. The cursor moves freely inside the visible area and stops at
+  // its edge; move the view with a two-finger drag instead.
+  static const bool kFollowCursorWhenZoomed = false;
+
   updatePan(Offset delta, Offset localPosition, bool touchMode) async {
     if (touchMode) {
       await _handleTouchMode(delta, localPosition);
@@ -3389,7 +3394,7 @@ class CursorModel with ChangeNotifier {
       final maxCanvasCanMove = _displayOriginX +
           (displayRect?.width ?? 1280) -
           r.right.roundToDouble();
-      tryMoveCanvasX = _x + dx > cx && maxCanvasCanMove > 0;
+      tryMoveCanvasX = kFollowCursorWhenZoomed && _x + dx > cx && maxCanvasCanMove > 0;
       if (tryMoveCanvasX) {
         dx = min(dx, maxCanvasCanMove);
       } else {
@@ -3398,7 +3403,7 @@ class CursorModel with ChangeNotifier {
       }
     } else if (dx < 0) {
       final maxCanvasCanMove = _displayOriginX - r.left.roundToDouble();
-      tryMoveCanvasX = _x + dx < cx && maxCanvasCanMove < 0;
+      tryMoveCanvasX = kFollowCursorWhenZoomed && _x + dx < cx && maxCanvasCanMove < 0;
       if (tryMoveCanvasX) {
         dx = max(dx, maxCanvasCanMove);
       } else {
@@ -3411,7 +3416,7 @@ class CursorModel with ChangeNotifier {
       final mayCanvasCanMove = _displayOriginY +
           (displayRect?.height ?? 720) -
           r.bottom.roundToDouble();
-      tryMoveCanvasY = _y + dy > cy && mayCanvasCanMove > 0;
+      tryMoveCanvasY = kFollowCursorWhenZoomed && _y + dy > cy && mayCanvasCanMove > 0;
       if (tryMoveCanvasY) {
         dy = min(dy, mayCanvasCanMove);
       } else {
@@ -3420,7 +3425,7 @@ class CursorModel with ChangeNotifier {
       }
     } else if (dy < 0) {
       final mayCanvasCanMove = _displayOriginY - r.top.roundToDouble();
-      tryMoveCanvasY = _y + dy < cy && mayCanvasCanMove < 0;
+      tryMoveCanvasY = kFollowCursorWhenZoomed && _y + dy < cy && mayCanvasCanMove < 0;
       if (tryMoveCanvasY) {
         dy = max(dy, mayCanvasCanMove);
       } else {
